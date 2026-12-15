@@ -22,6 +22,7 @@ import { AuthGate } from './components/AuthGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ImportDocModal } from './components/ImportDocModal';
 import { LetterPreview } from './components/LetterPreview';
+import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { RichToolbar } from './components/RichToolbar';
 import { SendLetterModal } from './components/SendLetterModal';
 import { TemplatesView } from './components/TemplatesView';
@@ -706,6 +707,7 @@ function WorkspaceApp() {
   if (!authReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F7F5F0] dark:bg-[#0B0B0C] text-[#181615] dark:text-[#F4F1EA]">
+        <PwaInstallPrompt />
         <div className="text-center space-y-3">
           <div className="font-display text-2xl font-semibold">Q25 Construx Letter</div>
           <p className="text-xs uppercase tracking-[0.2em] text-[#6B655E] dark:text-[#9E978E]">
@@ -717,11 +719,17 @@ function WorkspaceApp() {
   }
 
   if (!firebaseUser) {
-    return <AuthGate dark={dark} onToggleDark={() => setDark((d) => !d)} />;
+    return (
+      <>
+        <AuthGate dark={dark} onToggleDark={() => setDark((d) => !d)} />
+        <PwaInstallPrompt />
+      </>
+    );
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5F0] dark:bg-[#0B0B0C] text-[#181615] dark:text-[#F4F1EA]">
+      <PwaInstallPrompt />
       {/* Strict 3-Zone Top Bar */}
       <TopBar
         activeView={view}

@@ -1,6 +1,9 @@
 node_modules/
 build/
 dist/
+.wrangler/
+.dev.vars
+.dev.vars.*
 coverage/
 .DS_Store
 *.log
