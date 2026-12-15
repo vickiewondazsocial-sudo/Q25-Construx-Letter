@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and role metadata for Q25 Construx Letter.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "staff"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Explicit admin authorization document keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedAt"]
+    },
+    "Letter": {
+      "title": "Letter",
+      "description": "Official Q25 Luxury Construx correspondence document.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referenceNo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "final", "sent"]
+        },
+        "recipientName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "recipientTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "recipientAddress": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "salutation": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 150000
+        },
+        "letterDate": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "closingLine": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "signatureApplied": {
+          "type": "boolean"
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "referenceNo",
+        "status",
+        "recipientName",
+        "recipientTitle",
+        "recipientAddress",
+        "subject",
+        "salutation",
+        "body",
+        "letterDate",
+        "closingLine",
+        "signatureApplied",
+        "isDeleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Template": {
+      "title": "Template",
+      "description": "Reusable letter template for Q25 Luxury Construx.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "salutation": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 150000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "category",
+        "subject",
+        "salutation",
+        "body",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReferenceCounter": {
+      "title": "ReferenceCounter",
+      "description": "Per-year sequential reference counter for Q25/YYYY/NNN generation.",
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "integer"
+        },
+        "lastSeq": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["year", "lastSeq", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing email PII and role."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Admin role grants keyed by UID."
+    },
+    "/letters/{letterId}": {
+      "schema": { "$ref": "#/entities/Letter" },
+      "description": "Official correspondence records, drafts, finalized letters, and soft-deleted trash."
+    },
+    "/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/Template" },
+      "description": "Reusable executive letter templates."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/ReferenceCounter" },
+      "description": "Annual reference number counters."
+    }
+  }
+}

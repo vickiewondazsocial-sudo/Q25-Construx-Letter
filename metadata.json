@@ -1,0 +1,8 @@
+{
+  "name": "Q25 Construx Letter",
+  "description": "Official correspondence studio and letterhead archive for Q25 Luxury Construx (RC 8786514). Compose, preview on authentic letterhead, import BOQs and scans, and export precision A4 PDFs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

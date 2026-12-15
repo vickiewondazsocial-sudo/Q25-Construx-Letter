@@ -1,0 +1,287 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'vickiewondazsocial@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints (Aligned verbatim with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() <= 200
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.role in ['admin', 'staff']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data, adminId) {
+      return data.keys().hasAll(['uid', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'grantedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == adminId
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidLetter(data) {
+      return data.keys().hasAll([
+          'userId', 'referenceNo', 'status', 'recipientName', 'recipientTitle',
+          'recipientAddress', 'subject', 'salutation', 'body', 'letterDate',
+          'closingLine', 'signatureApplied', 'isDeleted', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'referenceNo', 'status', 'recipientName', 'recipientTitle',
+          'recipientAddress', 'subject', 'salutation', 'body', 'letterDate',
+          'closingLine', 'signatureApplied', 'isDeleted', 'deletedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.referenceNo is string
+        && data.referenceNo.size() >= 3
+        && data.referenceNo.size() <= 40
+        && data.status in ['draft', 'final', 'sent']
+        && data.recipientName is string
+        && data.recipientName.size() <= 200
+        && data.recipientTitle is string
+        && data.recipientTitle.size() <= 200
+        && data.recipientAddress is string
+        && data.recipientAddress.size() <= 500
+        && data.subject is string
+        && data.subject.size() <= 300
+        && data.salutation is string
+        && data.salutation.size() <= 150
+        && data.body is string
+        && data.body.size() <= 150000
+        && data.letterDate is string
+        && data.letterDate.size() <= 20
+        && data.letterDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.closingLine is string
+        && data.closingLine.size() <= 150
+        && data.signatureApplied is bool
+        && data.isDeleted is bool
+        && (!('deletedAt' in data) || data.deletedAt == null || data.deletedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTemplate(data) {
+      return data.keys().hasAll([
+          'userId', 'title', 'category', 'subject', 'salutation', 'body', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'category', 'subject', 'salutation', 'body', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 150
+        && data.category is string
+        && data.category.size() <= 60
+        && data.subject is string
+        && data.subject.size() <= 300
+        && data.salutation is string
+        && data.salutation.size() <= 150
+        && data.body is string
+        && data.body.size() <= 150000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCounter(data) {
+      return data.keys().hasAll(['year', 'lastSeq', 'updatedAt'])
+        && data.keys().hasOnly(['year', 'lastSeq', 'updatedAt'])
+        && data.year is int
+        && data.year >= 2020
+        && data.year <= 2100
+        && data.lastSeq is int
+        && data.lastSeq >= 1
+        && data.lastSeq <= 999999
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwner(userId)
+        && (incoming().role == 'staff' || isAdmin());
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(adminId)
+        && isValidAdminGrant(incoming(), adminId)
+        && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    match /letters/{letterId} {
+      allow get: if isVerifiedUser() && isValidId(letterId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isVerifiedUser() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(letterId)
+        && isValidLetter(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().isDeleted == false
+        && !('deletedAt' in incoming())
+        && (isAdmin() || (incoming().status == 'draft' && incoming().signatureApplied == false));
+      allow update: if isVerifiedUser()
+        && isValidId(letterId)
+        && isValidLetter(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'referenceNo', 'status', 'recipientName', 'recipientTitle', 'recipientAddress',
+            'subject', 'salutation', 'body', 'letterDate', 'closingLine',
+            'signatureApplied', 'isDeleted', 'deletedAt', 'updatedAt'
+          ])) ||
+          (existing().userId == request.auth.uid
+            && existing().status == 'draft'
+            && existing().isDeleted == false
+            && incoming().status == 'draft'
+            && incoming().isDeleted == false
+            && incoming().signatureApplied == existing().signatureApplied
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'referenceNo', 'recipientName', 'recipientTitle', 'recipientAddress',
+              'subject', 'salutation', 'body', 'letterDate', 'closingLine', 'updatedAt'
+            ])) ||
+          (existing().userId == request.auth.uid
+            && existing().status == 'draft'
+            && existing().isDeleted == false
+            && incoming().isDeleted == true
+            && incoming().deletedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isDeleted', 'deletedAt', 'updatedAt'])) ||
+          (existing().userId == request.auth.uid
+            && existing().isDeleted == true
+            && incoming().isDeleted == false
+            && incoming().deletedAt == null
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isDeleted', 'deletedAt', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(letterId)
+        && (isAdmin() || (existing().userId == request.auth.uid && existing().isDeleted == true));
+    }
+
+    match /templates/{templateId} {
+      allow get: if isVerifiedUser() && isValidId(templateId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isVerifiedUser() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(templateId)
+        && isValidTemplate(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(templateId)
+        && isValidTemplate(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || existing().userId == request.auth.uid)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'subject', 'salutation', 'body', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser()
+        && isValidId(templateId)
+        && (isAdmin() || existing().userId == request.auth.uid);
+    }
+
+    match /counters/{counterId} {
+      allow get: if isVerifiedUser() && isValidId(counterId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(counterId)
+        && counterId.matches('^year_[0-9]{4}$')
+        && isValidCounter(incoming())
+        && incoming().lastSeq == 1
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(counterId)
+        && counterId.matches('^year_[0-9]{4}$')
+        && isValidCounter(incoming())
+        && incoming().year == existing().year
+        && incoming().lastSeq == existing().lastSeq + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastSeq', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}
