@@ -37,7 +37,11 @@ Live at **https://q25-construx-letter.pages.dev/**
 | Root directory      | `/`                                                                    |
 
 Git-connected deploys: pushing to `main` on GitHub automatically builds and
-deploys to production; other branches/PRs get preview deployments.
+deploys to production via GitHub Actions (`.github/workflows/deploy.yml`,
+using the `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` repo secrets —
+a Pages-Write-scoped token for the `q25-construx-letter` account). The
+project's Cloudflare build settings above are kept in sync for the optional
+native Pages Git integration.
 
 Manual deploy (without a push):
 
