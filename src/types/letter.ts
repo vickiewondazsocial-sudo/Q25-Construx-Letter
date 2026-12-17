@@ -70,7 +70,7 @@ export interface LetterBlock {
 export const COMPANY_INFO = {
   name: 'Q25 LUXURY CONSTRUX',
   rc: 'RC 8786514',
-  address: 'La 17, Asgard Drive, DME Estate, Lokogoma, FCT-Abuja',
+  address: 'No. 47, Haile Sellasie Street, Asokoro Abuja',
   phone: '+2348103706865',
   email: 'q25luxuryconstrux@gmail.com',
 } as const;

@@ -79,7 +79,10 @@ export default defineConfig(() => {
                 /\.(png|jpe?g|svg|webp|ttf|otf|woff2?)$/i.test(url.pathname),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'q25-static-assets',
+                // v2: letterhead artwork replaced — bumped so installed
+                // PWAs don't keep serving the old letter1/letter2 images
+                // from the previous CacheFirst runtime cache.
+                cacheName: 'q25-static-assets-v2',
                 expiration: {maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30},
                 cacheableResponse: {statuses: [0, 200]},
               },
