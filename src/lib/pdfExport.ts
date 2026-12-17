@@ -253,17 +253,29 @@ export async function exportLetterPdfVector(
   const blocks = buildLetterBlocks(letter, showSignature);
   for (const blk of blocks) {
     if (['refdate', 'recipient', 'subject', 'salutation', 'signoff'].includes(blk.type)) continue;
+    if (blk.isSpacer) {
+      // Blank line authored in the composer: advance one line height.
+      ensureSpace(16);
+      cursorY -= 16;
+      continue;
+    }
     const doc = new DOMParser().parseFromString(blk.html, 'text/html');
     if (blk.type === 'list') {
       const isOrdered = Boolean(doc.querySelector('ol'));
       const lis = Array.from(doc.querySelectorAll('li'));
       lis.forEach((li, liIdx) => {
-        const txt = (li.textContent || '').trim();
-        if (!txt) return;
+        const lines = li.innerHTML
+          .split(/<br\s*\/?>/i)
+          .map((seg) => {
+            const segDoc = new DOMParser().parseFromString(seg, 'text/html');
+            return (segDoc.body.textContent || '').trim();
+          })
+          .filter(Boolean);
+        if (!lines.length) return;
         ensureSpace(16);
         const marker = isOrdered ? `${liIdx + 1}.` : '•';
         ctx.page.drawText(marker, { x: ctx.left + 4, y: cursorY, size: 10.5, font: fontBold });
-        drawWrapped(txt, fontMed, 10.5, 15.5, rgb(0.08, 0.08, 0.08), 18);
+        lines.forEach((line) => drawWrapped(line, fontMed, 10.5, 15.5, rgb(0.08, 0.08, 0.08), 18));
         cursorY -= 3;
       });
       cursorY -= 4;
@@ -301,9 +313,22 @@ export async function exportLetterPdfVector(
       cursorY -= 8;
     } else {
       const txt = (doc.body.textContent || '').trim();
-      if (!txt) continue;
+      if (!txt && !blk.html.includes('<br')) continue;
       const isHeading = blk.type === 'heading';
-      drawWrapped(txt, isHeading ? fontBold : fontMed, isHeading ? 11.5 : 10.5, 16);
+      // Honor authored <br> breaks: each segment starts a new line, and
+      // consecutive breaks (empty segment) leave a blank line — matching
+      // the composed letter's spacing instead of collapsing to spaces.
+      const segments = blk.html.split(/<br\s*\/?>/i);
+      for (const seg of segments) {
+        const segDoc = new DOMParser().parseFromString(seg, 'text/html');
+        const segText = (segDoc.body.textContent || '').trim();
+        if (!segText) {
+          ensureSpace(16);
+          cursorY -= 16;
+          continue;
+        }
+        drawWrapped(segText, isHeading ? fontBold : fontMed, isHeading ? 11.5 : 10.5, 16);
+      }
       cursorY -= isHeading ? 4 : 6;
     }
   }

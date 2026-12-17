@@ -168,7 +168,7 @@ export function buildLetterBlocks(letter: Letter, showSignature: boolean): Lette
         blocks.push({
           id: `${idPrefix}-${cIdx}`,
           type: 'para',
-          html: `<div class="letter-block lb-para" style="margin:8px 0"><p>${escapeHtml(chunk)}</p></div>`,
+          html: `<div class="letter-block lb-para" style="margin:0"><p>${escapeHtml(chunk)}</p></div>`,
           text: chunk.slice(0, 500),
           keepTogether: false,
           heightEstimate: 36,
@@ -246,7 +246,7 @@ export function buildLetterBlocks(letter: Letter, showSignature: boolean): Lette
             blocks.push({
               id: `body-inl-${idxKey}-${bufIdx}`,
               type: 'para',
-              html: `<div class="letter-block lb-para" style="margin:8px 0">${cleanPara}</div>`,
+              html: `<div class="letter-block lb-para" style="margin:0">${cleanPara}</div>`,
               text: cleaned.slice(0, 500),
               keepTogether: false,
               heightEstimate: 36,
@@ -285,34 +285,24 @@ export function buildLetterBlocks(letter: Letter, showSignature: boolean): Lette
       }
 
       const txtContent = cleanPlainText(el.textContent || '');
-      if (!txtContent && !el.querySelector('table, img')) return;
-
-      // Split explicit <br> line breaks inside <p> / <div> into separate splittable paragraphs
-      const innerHtml = el.innerHTML || '';
-      if ((tag === 'p' || tag === 'div') && /<br\s*\/?>/i.test(innerHtml)) {
-        const segments = innerHtml
-          .split(/<br\s*\/?>/i)
-          .map((s) => s.trim())
-          .filter(Boolean);
-        if (segments.length > 1) {
-          segments.forEach((seg, sIdx) => {
-            const temp = document.createElement('p');
-            temp.innerHTML = seg;
-            const segTxt = cleanPlainText(temp.textContent || '');
-            if (!segTxt) return;
-            const cleanSeg = sanitizeElementForLetter(temp);
-            blocks.push({
-              id: `body-br-${idxKey}-${sIdx}`,
-              type: 'para',
-              html: `<div class="letter-block lb-para" style="margin:8px 0">${cleanSeg}</div>`,
-              text: segTxt.slice(0, 500),
-              keepTogether: false,
-              heightEstimate: 36,
-            });
-            count++;
+      if (!txtContent && !el.querySelector('table, img')) {
+        // Preserve authored blank lines: an empty paragraph in the composer
+        // must appear as a blank line in the preview/export, not vanish.
+        // (<br> line breaks inside a paragraph are kept as-is below so the
+        // final work breaks lines exactly where the composer does.)
+        if (tag === 'p' || tag === 'div') {
+          blocks.push({
+            id: `body-spacer-${idxKey}`,
+            type: 'para',
+            html: `<div class="letter-block lb-para lb-spacer"><p><br /></p></div>`,
+            text: '',
+            keepTogether: false,
+            isSpacer: true,
+            heightEstimate: 24,
           });
-          return;
+          count++;
         }
+        return;
       }
 
       // Only classify a paragraph as an implicit heading when it is clearly a short title or all-caps header
@@ -329,7 +319,7 @@ export function buildLetterBlocks(letter: Letter, showSignature: boolean): Lette
       const isHeading = isAllCaps || isShortColonLabel;
 
       const cleanPara = sanitizeElementForLetter(el);
-      const margin = isHeading ? '16px 0 8px 0' : '8px 0';
+      const margin = isHeading ? '16px 0 8px 0' : '0';
       blocks.push({
         id: `body-${idxKey}`,
         type: isHeading ? 'heading' : 'para',

@@ -262,7 +262,7 @@ export const LetterPreview: React.FC<LetterPreviewProps> = ({
       for (let i = 0; i < queue.length; i++) {
         const blk = queue[i];
         const plainTxt = (blk.html || '').replace(/<[^>]+>/g, '').trim();
-        if (!plainTxt && !blk.isTable && blk.type !== 'signoff') continue;
+        if (!plainTxt && !blk.isTable && !blk.isSpacer && blk.type !== 'signoff') continue;
 
         // 1. Handle List Blocks (<ul> / <ol>) — split item-by-item and even split oversized <li> across pages
         if (blk.type === 'list') {
@@ -432,7 +432,7 @@ export const LetterPreview: React.FC<LetterPreviewProps> = ({
           if (remaining >= 36 || !hasBodyContentOnCurrentPage()) {
             const split = splitRichContainerHtml(
               blk.html,
-              (innerHtml) => `<div class="letter-block lb-para" style="margin:8px 0">${innerHtml}</div>`,
+              (innerHtml) => `<div class="letter-block lb-para" style="margin:0">${innerHtml}</div>`,
               (candidateHtml) =>
                 measurePageHeight([...currentPageBlocks, { ...blk, html: candidateHtml }]) <=
                 currentUsable,

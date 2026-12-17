@@ -76,7 +76,9 @@
   color: #111111;
   font-family: var(--font-sans);
   font-size: 10.5pt;
-  line-height: 1.58;
+  /* Matches the composer's leading-relaxed so paragraph spacing in the
+     composed section is observed exactly in preview/export. */
+  line-height: 1.625;
   overflow-wrap: break-word;
   word-break: break-word;
 }

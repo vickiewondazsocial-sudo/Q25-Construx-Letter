@@ -62,6 +62,8 @@ export interface LetterBlock {
   text: string;
   keepTogether: boolean;
   isTable?: boolean;
+  /** Blank paragraph authored in the composer — renders as a blank line so spacing carries into preview/export. */
+  isSpacer?: boolean;
   heightEstimate: number;
 }
 
