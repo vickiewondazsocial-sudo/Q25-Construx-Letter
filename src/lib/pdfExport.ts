@@ -3,23 +3,44 @@ import { buildLetterBlocks } from './letterBlocks';
 import { CEO_INFO, DEFAULT_MARGINS, type Letter, type PageMargins } from '../types/letter';
 
 /**
- * Exact 1:1 visual match: renders each .a4-page DOM sheet to high-resolution JPEG
- * via html2canvas and embeds into an A4 PDF (595.28 x 841.89 pt) via pdf-lib.
+ * Captures one .a4-page at full 794x1123 size.
+ *
+ * The live preview sits inside a CSS `transform: scale(...)` ancestor
+ * (fit-to-width), and html2canvas mis-renders content inside transformed
+ * ancestors — text comes out squashed/clipped while the letterhead image
+ * survives. Cloning the page into an unscaled offscreen holder captures
+ * pixel-perfect content (verified against the scaled capture).
  */
-export async function exportLetterPdfAsJpg(pageElements?: NodeListOf<Element>): Promise<Uint8Array> {
-  const { PDFDocument } = await import('pdf-lib');
+async function captureA4Page(el: HTMLElement): Promise<HTMLCanvasElement> {
   const html2canvas = (await import('html2canvas')).default;
 
-  const pages = pageElements ?? document.querySelectorAll('.a4-page');
-  if (!pages.length) {
-    throw new Error('No rendered A4 pages found in the preview workspace.');
-  }
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:fixed;left:-99999px;top:0;width:794px;';
+  const clone = el.cloneNode(true) as HTMLElement;
+  clone.style.margin = '0';
+  holder.appendChild(clone);
+  document.body.appendChild(holder);
 
-  const pdfDoc = await PDFDocument.create();
-
-  for (let i = 0; i < pages.length; i++) {
-    const el = pages[i] as HTMLElement;
-    const canvas = await html2canvas(el, {
+  try {
+    await Promise.all(
+      Array.from(clone.querySelectorAll('img')).map(
+        (img) =>
+          new Promise<void>((resolve) => {
+            if (img.complete) {
+              resolve();
+            } else {
+              img.onload = () => resolve();
+              img.onerror = () => resolve();
+            }
+          })
+      )
+    );
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Font readiness is best-effort; capture proceeds regardless.
+    }
+    return await html2canvas(clone, {
       scale: 2.5,
       useCORS: true,
       allowTaint: false,
@@ -30,6 +51,28 @@ export async function exportLetterPdfAsJpg(pageElements?: NodeListOf<Element>): 
       windowWidth: 794,
       windowHeight: 1123,
     });
+  } finally {
+    holder.remove();
+  }
+}
+
+/**
+ * Exact 1:1 visual match: renders each .a4-page DOM sheet to high-resolution JPEG
+ * via html2canvas and embeds into an A4 PDF (595.28 x 841.89 pt) via pdf-lib.
+ */
+export async function exportLetterPdfAsJpg(pageElements?: NodeListOf<Element>): Promise<Uint8Array> {
+  const { PDFDocument } = await import('pdf-lib');
+
+  const pages = pageElements ?? document.querySelectorAll('.a4-page');
+  if (!pages.length) {
+    throw new Error('No rendered A4 pages found in the preview workspace.');
+  }
+
+  const pdfDoc = await PDFDocument.create();
+
+  for (let i = 0; i < pages.length; i++) {
+    const el = pages[i] as HTMLElement;
+    const canvas = await captureA4Page(el);
 
     const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
     const base64 = dataUrl.split(',')[1];
@@ -302,17 +345,13 @@ export async function exportLetterPdfVector(
 export async function exportPagesAsJpgs(referenceNo: string): Promise<number> {
   const pages = document.querySelectorAll('.a4-page');
   if (!pages.length) throw new Error('No pages rendered in preview.');
-  const html2canvas = (await import('html2canvas')).default;
+  const previewText = pages[0]?.querySelector('.a4-content')?.textContent?.trim() ?? '';
+  if (!previewText) {
+    throw new Error('Preview has no content yet — open the Live A4 Preview tab, then export JPG.');
+  }
 
   for (let i = 0; i < pages.length; i++) {
-    const canvas = await html2canvas(pages[i] as HTMLElement, {
-      scale: 2.5,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      logging: false,
-      width: 794,
-      height: 1123,
-    });
+    const canvas = await captureA4Page(pages[i] as HTMLElement);
     const url = canvas.toDataURL('image/jpeg', 0.94);
     const a = document.createElement('a');
     a.href = url;

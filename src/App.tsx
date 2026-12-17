@@ -434,7 +434,9 @@ function WorkspaceApp() {
     showToast('Generating A4 PDF...');
     try {
       let bytes: Uint8Array;
-      const canUseDomPreview = !overrideLetter && view === 'editor' && document.querySelectorAll('.a4-page').length > 0;
+      const previewText = document.querySelector('.a4-page .a4-content')?.textContent?.trim() ?? '';
+      const canUseDomPreview =
+        !overrideLetter && view === 'editor' && document.querySelectorAll('.a4-page').length > 0 && previewText.length > 0;
       if (canUseDomPreview) {
         try {
           bytes = await exportLetterPdfAsJpg();
@@ -466,8 +468,9 @@ function WorkspaceApp() {
     const target = overrideLetter || current;
     if (!target) return;
     try {
+      const sharePreviewText = document.querySelector('.a4-page .a4-content')?.textContent?.trim() ?? '';
       const canUseDomPreview =
-        !overrideLetter && view === 'editor' && document.querySelectorAll('.a4-page').length > 0;
+        !overrideLetter && view === 'editor' && document.querySelectorAll('.a4-page').length > 0 && sharePreviewText.length > 0;
       const bytes = canUseDomPreview
         ? await exportLetterPdfAsJpg()
         : await exportLetterPdfVector(target, margins, target.signatureApplied);
